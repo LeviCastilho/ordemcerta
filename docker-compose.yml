@@ -1,0 +1,32 @@
+# MySQL só para desenvolvimento e testes.
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:3309:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root-dev
+      MYSQL_DATABASE: ordemcerta
+      MYSQL_USER: ordemcerta
+      MYSQL_PASSWORD: ordemcerta-dev
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "127.0.0.1",
+          "-uordemcerta",
+          "-pordemcerta-dev",
+          "--silent",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mysql-data:

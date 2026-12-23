@@ -1,0 +1,231 @@
+@import "tailwindcss";
+@import "@fontsource-variable/overpass";
+@import "@fontsource-variable/overpass-mono";
+
+@theme {
+  /* A Overpass vem da letra das placas de estrada. A versão mono faz números e placas. */
+  --font-sans: "Overpass Variable", system-ui, sans-serif;
+  --font-mono: "Overpass Mono Variable", ui-monospace, monospace;
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+
+  /* As vias coloridas do talão. A branca é a do cliente. */
+  --color-yellow: #fdf1b8;
+  --color-blue: #dcebfa;
+  --color-pink: #fde0e5;
+  --color-desk: #d3d9e8;
+
+  /* Tinta de gráfica: o que já vem impresso é azul, e o número do talão é vermelho. */
+  --color-print: #26358c;
+  --color-print-deep: #1a2568;
+  --color-rule: rgb(38 53 140 / 0.28);
+  --color-edge: #6673b0;
+  --color-ink: #1c2142;
+  --color-soft: #4b5274;
+  --color-number: #b81f27;
+  --color-number-deep: #931720;
+
+  --color-ok: #15633a;
+  --color-warn: #7a4200;
+  --color-amber: #ffc94d;
+}
+
+@theme inline {
+  /* A cor do papel de quem está logado. */
+  --color-via: var(--via);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-desk);
+  }
+
+  :root {
+    --via: #ffffff;
+  }
+  [data-via="OWNER"] {
+    --via: var(--color-yellow);
+    --under-1: var(--color-pink);
+    --under-2: var(--color-blue);
+  }
+  [data-via="ATTENDANT"] {
+    --via: var(--color-blue);
+    --under-1: var(--color-pink);
+    --under-2: var(--color-yellow);
+  }
+  [data-via="MECHANIC"] {
+    --via: var(--color-pink);
+    --under-1: var(--color-blue);
+    --under-2: var(--color-yellow);
+  }
+
+  body {
+    min-height: 100dvh;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus, var(--color-ink));
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="file"]):not(:disabled) {
+    cursor: pointer;
+  }
+
+  dialog::backdrop {
+    background: rgb(28 33 66 / 0.55);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  select.field-input {
+    padding-inline: 0.5rem;
+  }
+
+  .field-input {
+    @apply w-full rounded-sm border border-edge min-h-11.5 bg-white px-3 py-2.5 text-base text-ink placeholder:text-soft disabled:bg-white/50 disabled:text-soft aria-invalid:border-number aria-invalid:outline-number;
+  }
+
+  /* Uma ordem na lista: empilhada no celular, em colunas no balcão. */
+  .order-row {
+    display: grid;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    grid-template: "number status" "plate vehicle" "mechanic total" / 7rem minmax(0, 1fr);
+
+    /* Na via do mecânico não há valor, e o mecânico é sempre a própria pessoa. */
+    &[data-simple] {
+      grid-template: "number status" "plate vehicle" / 7rem minmax(0, 1fr);
+    }
+  }
+  @media (width >= 64rem) {
+    .order-row {
+      grid-template:
+        "number plate vehicle mechanic status total" / 5rem 7.5rem minmax(0, 1fr)
+        9.5rem 13rem 7rem;
+
+      &[data-simple] {
+        grid-template: "number plate vehicle status" / 5rem 7.5rem minmax(0, 1fr) 13rem;
+      }
+    }
+  }
+}
+
+/* Picote: a linha de furos por onde a folha destaca do talão. */
+@utility perforated {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0 auto;
+    height: 8px;
+    background: radial-gradient(circle, var(--color-desk) 2.4px, transparent 3px) center / 12px 8px
+      repeat-x;
+  }
+}
+
+/* As outras vias aparecendo embaixo da folha. */
+@utility stacked {
+  box-shadow:
+    4px 4px 0 0 #ffffff,
+    4px 4px 0 1px var(--color-rule),
+    8px 8px 0 0 var(--under-1),
+    8px 8px 0 1px var(--color-rule),
+    12px 12px 0 0 var(--under-2),
+    12px 12px 0 1px var(--color-rule);
+}
+
+/* Placa: a do Mercosul tem a faixa azul em cima, a antiga é cinza. */
+@utility plate {
+  display: inline-block;
+  border: 0.09em solid var(--color-ink);
+  border-radius: 0.22em;
+  background: #ffffff;
+  padding: 0.12em 0.4em 0;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+
+  &[data-pattern="mercosul"] {
+    border-top: 0.36em solid #1f4fae;
+  }
+  &[data-pattern="antiga"] {
+    background: #c6cad3;
+    padding-block: 0.22em 0.1em;
+  }
+}
+
+/* Carimbo de borracha, sempre um pouco torto. */
+@utility stamp {
+  display: inline-grid;
+  rotate: -3deg;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  padding: 0.6rem 1.1rem 0.45rem;
+  text-align: center;
+}
+
+/* A batida do carimbo, quando o cliente acaba de responder. */
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+  70% {
+    opacity: 1;
+    scale: 0.96;
+  }
+}
+
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  html {
+    background: none;
+  }
+}
