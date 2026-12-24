@@ -17,29 +17,41 @@ import { drawPhoto } from "./demo-photos";
  * Devolve o token do link de um orçamento que está esperando resposta, para quem
  * instalou abrir a página do cliente. Null quando não há ordem nova.
  */
-export async function seedDemo(
+export const seedDemo = (
   prisma: PrismaClient,
   storage: PhotoStorage,
   now = new Date(),
-): Promise<string | null> {
+): Promise<string | null> =>
+  // Uma transação só: ou a oficina nasce inteira, ou nada é gravado. E são milhares de
+  // comandos, que levariam o dobro do tempo se cada um fosse confirmado no disco.
+  // As transações de orders.ts rodam dentro desta, e o Prisma cuida disso.
+  prisma.$transaction((tx) => buildShop(tx as PrismaClient, storage, now), {
+    isolationLevel: "ReadCommitted",
+    timeout: 110_000,
+  });
+
+async function buildShop(prisma: PrismaClient, storage: PhotoStorage, now: Date) {
   await prisma.shop.upsert({ where: { id: 1 }, update: {}, create: demo.shop });
-  await createAccounts(prisma);
+  await createAccounts(prisma, now);
   if ((await prisma.customer.count()) > 0) return null;
   await createCustomers(prisma);
 
   let token: string | null = null;
   // Pela data de abertura, para o número da ordem crescer junto com ela.
   const drafts = [...history, ...demo.orders].sort((a, b) => hoursOpen(b) - hoursOpen(a));
-  for (const draft of drafts) token = (await createOrder(prisma, storage, draft, now)) ?? token;
+  const team = await prisma.user.findMany({ select: userSelect, where: { isDemo: true } });
+  for (const draft of drafts) {
+    token = (await createOrder(prisma, storage, draft, now, team)) ?? token;
+  }
   return token;
 }
 
-async function createAccounts(prisma: PrismaClient) {
+async function createAccounts(prisma: PrismaClient, now: Date) {
   for (const { password, ...account } of demo.accounts) {
     if (await prisma.user.findUnique({ where: { email: account.email } })) continue;
     // Sem senha combinada, ninguém entra: a conta nasce com uma que não fica anotada.
     const passwordHash = await hashPassword(password ?? crypto.randomUUID());
-    await prisma.user.create({ data: { ...account, isDemo: true, passwordHash } });
+    await prisma.user.create({ data: { ...account, isDemo: true, passwordHash, createdAt: now } });
   }
 }
 
@@ -50,11 +62,7 @@ async function createCustomers(prisma: PrismaClient) {
   }
 }
 
-const findUser = (prisma: PrismaClient, name: string): Promise<SessionUser> =>
-  prisma.user.findFirstOrThrow({
-    where: { name, isDemo: true },
-    select: { id: true, name: true, email: true, role: true, isDemo: true },
-  });
+const userSelect = { id: true, name: true, email: true, role: true, isDemo: true };
 
 /**
  * Leva a ordem até o status dela pelas mesmas funções que a tela usa. Cada passo
@@ -65,9 +73,10 @@ async function createOrder(
   storage: PhotoStorage,
   draft: demo.DemoOrder,
   now: Date,
+  team: SessionUser[],
 ): Promise<string | null> {
-  const attendant = await findUser(prisma, "Davi Moura");
-  const mechanic = draft.mechanic && (await findUser(prisma, draft.mechanic));
+  const attendant = team.find(({ name }) => name === "Davi Moura")!;
+  const mechanic = draft.mechanic && team.find(({ name }) => name === draft.mechanic)!;
   const vehicle = await prisma.vehicle.findUniqueOrThrow({
     where: { plate: draft.plate },
     include: { customer: true },
@@ -178,7 +187,11 @@ export function openHoursBefore(instant: Date, hours: number): Date {
 
 /** As funções acima registram tudo com a hora de agora. Aqui cada linha ganha a hora da história. */
 async function setDates(prisma: PrismaClient, orderId: number, times: ReturnType<typeof timeline>) {
-  await prisma.serviceOrder.update({ where: { id: orderId }, data: { createdAt: times.opened } });
+  // updateMany grava sem ler a linha de volta: são milhares delas.
+  await prisma.serviceOrder.updateMany({
+    where: { id: orderId },
+    data: { createdAt: times.opened },
+  });
   const logs = await prisma.auditLog.findMany({ where: { orderId }, orderBy: { id: "asc" } });
 
   // Os itens entram um a um entre a abertura e o envio.
@@ -197,7 +210,7 @@ async function setDates(prisma: PrismaClient, orderId: number, times: ReturnType
       APPROVED: () => times.answered!,
       REFUSED: () => times.answered!,
     }[action as "CREATED"]();
-    await prisma.auditLog.update({ where: { id }, data: { createdAt } });
+    await prisma.auditLog.updateMany({ where: { id }, data: { createdAt } });
   }
 }
 
@@ -214,10 +227,15 @@ export function resetRefusal(nodeEnv: string | undefined, databaseUrl: string): 
 export async function resetDemo(prisma: PrismaClient, storage: PhotoStorage, now = new Date()) {
   // Só as fotos que o banco conhece: a pasta pode ter outra coisa.
   await removePhotos(storage, await prisma.serviceOrderPhoto.findMany());
-  await prisma.serviceOrder.deleteMany();
-  await prisma.vehicle.deleteMany();
-  await prisma.customer.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.shop.deleteMany();
+  // Em uma transação: se cair no meio, os registros continuam lá e a próxima tentativa recomeça.
+  await prisma.$transaction([
+    prisma.serviceOrder.deleteMany(),
+    prisma.vehicle.deleteMany(),
+    prisma.customer.deleteMany(),
+    prisma.user.deleteMany(),
+    prisma.shop.deleteMany(),
+  ]);
+  // O número da ordem volta ao início do talão. Senão, recriada todo dia, chegaria a 70.000 em um ano.
+  await prisma.$executeRaw`ALTER TABLE service_orders AUTO_INCREMENT = 1001`;
   return seedDemo(prisma, storage, now);
 }

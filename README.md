@@ -119,7 +119,10 @@ Os testes da API usam um banco próprio (`ordemcerta_test`) e nunca encostam no 
 | `WEB_ORIGIN`          | Endereço do site, o único liberado no CORS | obrigatória        |
 | `API_PORT`            | Porta da API                               | `4003`             |
 | `TRUST_PROXY`         | Quantos proxies existem na frente da API   | `0`                |
-| `UPLOAD_DIR`          | Pasta das fotos, com o caminho completo    | `apps/api/uploads` |
+| `UPLOAD_DIR`          | Pasta das fotos, completa ou com `~/`      | `apps/api/uploads` |
+| `MIGRATE_ON_START`    | Com `true`, cria as tabelas ao iniciar     | desligado          |
+| `DEMO`                | Com `true`, recria a demonstração todo dia | desligado          |
+| `PORT`                | Porta dada pela hospedagem                 | `API_PORT`         |
 | `SHADOW_DATABASE_URL` | Banco auxiliar para criar migrations novas | só em dev          |
 
 ## Arquitetura
@@ -173,15 +176,44 @@ As regras 5, 6 e 7 dependem de uma trava: toda mudança começa com `SELECT ... 
 
 ## Publicação
 
-1. `npm run build` gera o site em `apps/web/dist` e a API em `apps/api/dist`.
-2. Sirva o site como estático, com todas as rotas caindo no `index.html`.
-3. No mesmo domínio, encaminhe `/api/` para a API.
-4. Defina `NODE_ENV=production`, que liga o cookie seguro (exige HTTPS), e `TRUST_PROXY` com o número de proxies.
-5. Aponte `UPLOAD_DIR` para uma pasta que sobreviva à próxima publicação e que entre no backup.
-6. Rode `npm run db:migrate` e `npm run db:seed`. Os dois usam dependências de desenvolvimento: no servidor, instale com `npm ci --include=dev`.
-7. Inicie com `npm start -w @ordemcerta/api`.
+Em produção, a API também entrega o site. É uma aplicação só, em um endereço só, mais um banco MySQL ou MariaDB e uma pasta para as fotos.
 
-As contas de demonstração são públicas: não use esse banco para dados reais. Como o reset não roda em produção, limpar uma demonstração publicada é recriar o banco.
+| O quê           | Valor                                 |
+| --------------- | ------------------------------------- |
+| Node            | 24                                    |
+| Instalação      | `npm ci`                              |
+| Build           | `npm run build`                       |
+| Arquivo inicial | `apps/api/dist/server.js`             |
+| Raiz do projeto | a raiz do repositório, não `apps/api` |
+
+Variáveis de ambiente:
+
+```bash
+NODE_ENV=production      # cookie seguro (exige HTTPS) e site servido pela API
+DATABASE_URL=mysql://usuario:senha@127.0.0.1:3306/banco
+JWT_SECRET=              # gere um só para produção
+WEB_ORIGIN=https://oficina.exemplo.com
+TRUST_PROXY=1            # quantos proxies existem na frente
+UPLOAD_DIR=~/ordemcerta-fotos
+MIGRATE_ON_START=true    # cria as tabelas que faltam ao iniciar
+DEMO=true                # só na demonstração
+```
+
+- **`UPLOAD_DIR`** precisa ficar fora da pasta do projeto, que muitas hospedagens apagam a cada publicação. `~/` é a pasta pessoal da conta. Em uma oficina de verdade, essa pasta entra no backup junto com o banco.
+- **`MIGRATE_ON_START`** existe para hospedagem sem terminal. Com terminal, dá para deixar desligado e rodar `npm run db:migrate`.
+- **`DEMO`** monta a oficina fictícia e, na primeira atividade de cada dia, **apaga tudo e recria**, inclusive as fotos enviadas. Também recria se as fotos sumirem. Se existir um único usuário que não seja de demonstração, ele não mexe em nada. Nunca ligue no banco de um negócio real.
+- **Senha do banco:** símbolos como `@`, `#` e `/` precisam ser codificados na `DATABASE_URL`. Uma senha longa só com letras e números evita o problema.
+- **O build roda sozinho no fim da instalação** quando `NODE_ENV=production`. Se a hospedagem não oferecer o comando para escolher, deixe o campo vazio.
+- As ferramentas de build ficam em `dependencies` de propósito: há hospedagem que não instala `devDependencies`.
+
+### Na Hostinger
+
+1. Em **Websites → Add website**, crie um site do tipo **Web app** no subdomínio e importe este repositório do GitHub.
+2. Use o framework **Other** e o arquivo inicial da tabela. Deixe a pasta de saída vazia. O campo de build pode ficar em **None**, desde que `NODE_ENV=production` esteja nas variáveis.
+3. Crie o banco em **Databases** e preencha as variáveis. No endereço do banco, use `127.0.0.1`, não `localhost`.
+4. Publique. A primeira abertura demora alguns segundos, enquanto as tabelas e as ordens são criadas.
+
+Cada push na `main` publica de novo. Se a tela abrir com erro, o motivo está no log da aplicação.
 
 ## Fora do escopo
 

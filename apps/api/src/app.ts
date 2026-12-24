@@ -14,6 +14,7 @@ import { shopRoutes } from "./routes/shop";
 import { userRoutes } from "./routes/users";
 import { createSession, requireOffice, requireOwner } from "./session";
 import type { PhotoStorage } from "./storage";
+import { webRoutes } from "./web";
 
 export type AppOptions = {
   prisma: PrismaClient;
@@ -23,6 +24,10 @@ export type AppOptions = {
   secureCookie: boolean;
   /** Quantos proxies existem na frente da API, para o limite por IP enxergar o visitante. */
   trustProxy: number;
+  /** Pasta do site gerado. Sem ela, a aplicação responde só a API. */
+  webDir?: string;
+  /** Enquanto a demonstração é recriada, a API espera em vez de mostrar a oficina pela metade. */
+  busy?: () => Promise<unknown> | undefined;
   /** Os testes param o relógio para conferir prazos. */
   now?: () => Date;
   limits?: PublicLimits;
@@ -41,6 +46,16 @@ export function createApp(options: AppOptions): express.Express {
   app.use(cors({ origin: options.webOrigin, credentials: true }));
   app.use(express.json({ limit: "50kb" }));
   app.use(cookieParser());
+
+  if (options.webDir) {
+    const web = webRoutes(options.webDir);
+    app.use((req, res, next) => (/^\/api(\/|$)/.test(req.path) ? next() : web(req, res, next)));
+  }
+
+  app.use("/api", async (_req, _res, next) => {
+    await options.busy?.();
+    next();
+  });
 
   app.use("/api/public", publicRoutes(prisma, storage, now, limits));
   app.use("/api", authRoutes(prisma, session));
