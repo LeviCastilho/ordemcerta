@@ -6,6 +6,8 @@ Ordem de serviço para oficina mecânica: o cliente aprova o orçamento por um l
 
 > Projeto de portfólio. A Oficina Quatro Vias, a equipe e os clientes são fictícios.
 
+**Quer testar?** Os e-mails e senhas de cada perfil estão em [Contas de demonstração](#contas-de-demonstração).
+
 ## O problema
 
 Quando o orçamento é aprovado por áudio ou telefone, dias depois ninguém lembra o que foi combinado. O cliente liga para saber se o carro ficou pronto, e o mecânico não tem certeza do que foi autorizado.
