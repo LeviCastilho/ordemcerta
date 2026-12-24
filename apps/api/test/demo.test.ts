@@ -28,14 +28,17 @@ describe("horário de oficina aberta", () => {
   });
 });
 
-describe("seed", () => {
+/** O exemplo tem meses de movimento, então criar tudo leva alguns segundos. */
+const SEED_TIMEOUT = 90_000;
+
+describe("seed", { timeout: SEED_TIMEOUT }, () => {
   const now = new Date();
   let token: string | null;
 
   beforeAll(async () => {
     await cleanDatabase();
     token = await seedDemo(prisma, storage, now);
-  });
+  }, SEED_TIMEOUT);
 
   const count = () =>
     Promise.all([

@@ -7,6 +7,7 @@ import { removePhotos, storePhoto } from "../src/photos";
 import type { PhotoStorage } from "../src/storage";
 import { TIME_ZONE } from "../src/time";
 import * as demo from "./demo-data";
+import { history, regulars } from "./demo-history";
 import { drawPhoto } from "./demo-photos";
 
 /**
@@ -27,8 +28,9 @@ export async function seedDemo(
   await createCustomers(prisma);
 
   let token: string | null = null;
-  for (const draft of demo.orders)
-    token = (await createOrder(prisma, storage, draft, now)) ?? token;
+  // Pela data de abertura, para o número da ordem crescer junto com ela.
+  const drafts = [...history, ...demo.orders].sort((a, b) => hoursOpen(b) - hoursOpen(a));
+  for (const draft of drafts) token = (await createOrder(prisma, storage, draft, now)) ?? token;
   return token;
 }
 
@@ -42,7 +44,7 @@ async function createAccounts(prisma: PrismaClient) {
 }
 
 async function createCustomers(prisma: PrismaClient) {
-  for (const [index, { name, note, vehicles }] of demo.customers.entries()) {
+  for (const [index, { name, note, vehicles }] of [...demo.customers, ...regulars].entries()) {
     const phone = `55009${String(10_000_000 + index * 137_731).slice(0, 8)}`;
     await prisma.customer.create({ data: { name, note, phone, vehicles: { create: vehicles } } });
   }
@@ -138,11 +140,18 @@ const PATHS: Record<demo.DemoOrder["status"], Step[]> = {
   CANCELED: ["opened", "sent", "answered", "canceled"],
 };
 
+const pathOf = ({ status, refused }: demo.DemoOrder) =>
+  status === "DRAFT" && refused ? PATHS.APPROVED : PATHS[status];
+
+/** Horas de oficina aberta desde a abertura da ordem. */
+const hoursOpen = (draft: demo.DemoOrder) =>
+  pathOf(draft).reduce((total, step) => total + STEPS[step], draft.hoursAgo);
+
 /** Do último passo para o primeiro, sempre em horário de oficina aberta. */
-function timeline({ status, refused, hoursAgo }: demo.DemoOrder, now: Date) {
-  const path = status === "DRAFT" && refused ? PATHS.APPROVED : PATHS[status];
+function timeline(draft: demo.DemoOrder, now: Date) {
+  const path = pathOf(draft);
   const times: Partial<Record<Step, Date>> = {};
-  let at = openHoursBefore(now, hoursAgo);
+  let at = openHoursBefore(now, draft.hoursAgo);
   for (const step of path.toReversed()) {
     times[step] = at;
     at = openHoursBefore(at, STEPS[step]);

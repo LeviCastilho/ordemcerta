@@ -85,7 +85,7 @@ npm run dev          # API e site juntos
 | Atendente | `atendente@demo.example` | `demo-atendente-oficina` |
 | Mecânico  | `mecanico@demo.example`  | `demo-mecanico-oficina`  |
 
-Essas contas não podem trocar e-mail nem senha, e não podem mudar o WhatsApp da oficina. A regra está na API, não só na tela. Rita Falcão, a outra mecânica, existe para haver ordens de mais alguém: a senha dela não é conhecida.
+Essas contas não podem trocar e-mail nem senha, e não podem mudar o WhatsApp da oficina. A regra está na API, não só na tela. Rita Falcão e Beto Camargo existem para haver ordens de mais mecânicos: a senha deles não é conhecida.
 
 ### Resetar a demonstração
 

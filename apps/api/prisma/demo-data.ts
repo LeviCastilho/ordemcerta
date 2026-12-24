@@ -11,7 +11,7 @@ export const shop = {
 
 type Account = { name: string; role: Role; email: string; password: string | null };
 
-/** As três primeiras contas estão no README. A quarta não tem senha: só recebe ordens. */
+/** As três primeiras contas estão no README. As outras não têm senha: só recebem ordens. */
 export const accounts: Account[] = [
   {
     name: "Ivo Fontes",
@@ -32,6 +32,7 @@ export const accounts: Account[] = [
     password: "demo-mecanico-oficina",
   },
   { name: "Rita Falcão", role: "MECHANIC", email: "rita@demo.example", password: null },
+  { name: "Beto Camargo", role: "MECHANIC", email: "beto@demo.example", password: null },
 ];
 
 const car = (plate: string, make: string, model: string, year: number, color: string) => ({
@@ -94,8 +95,8 @@ const item =
     unitCostCents: cost === null ? null : Math.round(cost * 100),
     discountCents: Math.round(discount * 100),
   });
-const part = item("PART");
-const labor = item("LABOR");
+export const part = item("PART");
+export const labor = item("LABOR");
 
 export type DemoOrder = {
   plate: string;
@@ -104,7 +105,7 @@ export type DemoOrder = {
   hoursAgo: number;
   /** A ordem voltou para rascunho ou foi cancelada depois de o cliente recusar. */
   refused?: boolean;
-  mechanic: "Tonho Siqueira" | "Rita Falcão" | null;
+  mechanic: "Tonho Siqueira" | "Rita Falcão" | "Beto Camargo" | null;
   mileageKm: number;
   complaint: string;
   diagnosis: string;
@@ -112,7 +113,7 @@ export type DemoOrder = {
   photos?: { drawing: Drawing; category: PhotoCategory; visible: boolean }[];
 };
 
-const oilChange = [
+export const oilChange = [
   part("Óleo de motor 5W30 sintético, litro", 3.5, 54.9, 33),
   part("Filtro de óleo", 1, 42.9, 22),
   labor("Troca de óleo e filtro", 0.5, 120, 45),
