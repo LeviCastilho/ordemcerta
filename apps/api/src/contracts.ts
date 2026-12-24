@@ -27,6 +27,9 @@ export type SessionUser = {
 
 export type User = SessionUser & { active: boolean };
 
+/** Conta de senha pública, que só existe na demonstração. */
+export type DemoAccount = { role: Role; email: string; password: string };
+
 export type Shop = {
   name: string;
   address: string;

@@ -28,6 +28,7 @@ export function mockApi(custom: Record<string, Answer>): Call[] {
   const calls: Call[] = [];
   const answers: Record<string, Answer> = {
     "GET /auth/me": () => signedIn ?? failure(401, { code: "LOGIN", message: "Entre de novo." }),
+    "GET /auth/demo-accounts": [],
     ...custom,
   };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {

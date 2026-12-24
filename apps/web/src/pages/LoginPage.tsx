@@ -1,26 +1,37 @@
-import type { SessionUser } from "@ordemcerta/api/contracts";
+import type { DemoAccount, Role, SessionUser } from "@ordemcerta/api/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation } from "react-router";
 import { Logo } from "../components/marks";
 import { Button, FormError, TextField } from "../components/ui";
 import { api, fieldErrors } from "../lib/api";
+import { ROLE } from "../lib/labels";
 import { sessionQuery } from "../lib/session";
 import { onSubmit } from "../lib/submit";
+
+type Credentials = Pick<DemoAccount, "email" | "password">;
 
 export default function LoginPage() {
   const queryClient = useQueryClient();
   const session = useQuery(sessionQuery);
+  const demo = useQuery({
+    queryKey: ["demo-accounts"],
+    queryFn: () => api<DemoAccount[]>("/auth/demo-accounts"),
+    staleTime: Infinity,
+  });
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/painel";
 
   const signIn = useMutation({
-    mutationFn: (form: FormData) =>
-      api<SessionUser>("/auth/login", { method: "POST", body: Object.fromEntries(form) }),
+    mutationFn: ({ email, password }: Credentials) =>
+      api<SessionUser>("/auth/login", { method: "POST", body: { email, password } }),
     onSuccess: (user) => queryClient.setQueryData(sessionQuery.queryKey, user),
   });
 
   if (session.data) return <Navigate to={from} replace />;
 
   const errors = fieldErrors(signIn.error);
+  const accounts = demo.data ?? [];
+  const sending = signIn.isPending ? signIn.variables : null;
+  const sendingDemo = accounts.some((account) => account === sending);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <title>Entrar | OrdemCerta</title>
@@ -35,7 +46,39 @@ export default function LoginPage() {
           <p className="mt-3 text-lg text-soft">
             O cliente aprova pelo link, o mecânico não vê valores e o custo fica só com o dono.
           </p>
-          <form onSubmit={onSubmit(signIn.mutate)} className="mt-8 grid gap-4" noValidate>
+          {accounts.length > 0 && (
+            <section className="mt-7" aria-labelledby="demo">
+              <h2 id="demo" className="text-xl">
+                Demonstração, com oficina fictícia
+              </h2>
+              <p className="mt-1 text-soft">Escolha uma via e entre sem digitar nada.</p>
+              <div className="mt-3 grid gap-2">
+                {accounts.map((account) => (
+                  <Button
+                    key={account.email}
+                    look="copy"
+                    disabled={signIn.isPending}
+                    busy={account === sending}
+                    onClick={() => signIn.mutate(account)}
+                    className={`w-full ${COPY[account.role].color}`}
+                  >
+                    <span className="flex flex-1 flex-col text-left sm:flex-row sm:items-baseline sm:justify-between">
+                      Entrar como {ROLE[account.role].toLowerCase()}{" "}
+                      <span className="text-sm font-normal">{COPY[account.role].sees}</span>
+                    </span>
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-7 border-t border-rule pt-5 text-soft">
+                Ou entre com e-mail e senha.
+              </p>
+            </section>
+          )}
+          <form
+            onSubmit={onSubmit((form) => signIn.mutate(Object.fromEntries(form) as Credentials))}
+            className={`grid gap-4 ${accounts.length > 0 ? "mt-3" : "mt-8"}`}
+            noValidate
+          >
             <TextField
               label="E-mail"
               name="email"
@@ -51,25 +94,27 @@ export default function LoginPage() {
               error={errors.password}
             />
             <FormError error={signIn.error} />
-            <Button type="submit" busy={signIn.isPending} className="mt-1">
+            <Button
+              type="submit"
+              disabled={signIn.isPending}
+              busy={signIn.isPending && !sendingDemo}
+              className="mt-1"
+            >
               Entrar
             </Button>
           </form>
-          <p className="mt-8 border-t border-rule pt-4 text-sm text-soft">
-            Projeto de demonstração, com oficina fictícia. As contas de teste estão no README do
-            repositório.
-          </p>
         </div>
       </main>
     </div>
   );
 }
 
-const COPIES = [
-  { color: "bg-yellow", owner: "Dono", sees: "Tudo, com custo e margem" },
-  { color: "bg-pink", owner: "Mecânico", sees: "O serviço, sem valores" },
-  { color: "bg-blue", owner: "Atendente", sees: "O orçamento, sem custo" },
-];
+const COPY: Record<Role, { color: string; sees: string }> = {
+  OWNER: { color: "bg-yellow", sees: "Tudo, com custo e margem" },
+  MECHANIC: { color: "bg-pink", sees: "O serviço, sem valores" },
+  ATTENDANT: { color: "bg-blue", sees: "O orçamento, sem custo" },
+};
+const STACK: Role[] = ["OWNER", "MECHANIC", "ATTENDANT"];
 
 /** As quatro vias do talão em cascata, cada uma mostrando na aba de quem é. */
 function Copies() {
@@ -79,15 +124,15 @@ function Copies() {
       aria-hidden="true"
     >
       <div className="relative h-[40rem] w-[31rem] -rotate-3">
-        {COPIES.map(({ color, owner, sees }, index) => (
+        {STACK.map((role, index) => (
           <div
-            key={owner}
-            className={`absolute h-[29rem] w-[25rem] border border-rule shadow-[0_2px_10px_rgb(28_33_66/0.18)] ${color}`}
+            key={role}
+            className={`absolute h-[29rem] w-[25rem] border border-rule shadow-[0_2px_10px_rgb(28_33_66/0.18)] ${COPY[role].color}`}
             style={{ top: `${index * 3.6}rem`, left: `${(3 - index) * 2}rem` }}
           >
             <p className="flex items-baseline justify-between gap-4 px-5 pt-4 leading-none text-print">
-              <strong className="text-lg">{owner}</strong>
-              <span>{sees}</span>
+              <strong className="text-lg">{ROLE[role]}</strong>
+              <span>{COPY[role].sees}</span>
             </p>
           </div>
         ))}

@@ -47,6 +47,29 @@ describe("acesso", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
     await screen.findByText("E-mail ou senha não conferem.");
     expect(email.value).toBe("rui@teste.example");
+    // Sem contas de demonstração no banco, nada na tela fala em demonstração.
+    expect(screen.queryByText(/demonstração/i)).toBeNull();
+  });
+
+  it("na demonstração, um clique entra na conta do cargo escolhido", async () => {
+    const account = { role: "ATTENDANT", email: "atendente@demo.example", password: "publica" };
+    const calls = mockApi({
+      "GET /auth/demo-accounts": [
+        { ...account, role: "OWNER", email: "dono@demo.example" },
+        account,
+      ],
+      "POST /auth/login": attendant,
+      "GET /orders/7": attendantOrder,
+    });
+    const router = open("/painel/ordens/7");
+    await screen.findByRole("button", { name: /^Entrar como dono/ });
+    await userEvent.click(screen.getByRole("button", { name: /^Entrar como atendente/ }));
+    await screen.findByRole("heading", { level: 1, name: /Nº 7/ });
+    expect(router.state.location.pathname).toBe("/painel/ordens/7");
+    expect(calls.find(({ method }) => method === "POST")?.body).toEqual({
+      email: account.email,
+      password: account.password,
+    });
   });
 
   it.each([
