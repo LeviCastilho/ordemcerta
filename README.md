@@ -203,7 +203,7 @@ DEMO=true                # só na demonstração
 
 - **`UPLOAD_DIR`** precisa ficar fora da pasta do projeto, que muitas hospedagens apagam a cada publicação. `~/` é a pasta pessoal da conta. Em uma oficina de verdade, essa pasta entra no backup junto com o banco.
 - **`MIGRATE_ON_START`** existe para hospedagem sem terminal. Com terminal, dá para deixar desligado e rodar `npm run db:migrate`.
-- **`DEMO`** monta a oficina fictícia e, na primeira atividade de cada dia, **apaga tudo e recria**, inclusive as fotos enviadas. Também recria se as fotos sumirem. Se existir um único usuário que não seja de demonstração, ele não mexe em nada. Nunca ligue no banco de um negócio real.
+- **`DEMO`** monta a oficina fictícia e, uma vez por dia, **apaga tudo e recria**, inclusive as fotos enviadas. Isso acontece quando a aplicação liga ou, se ela já estiver ligada, em até uma hora depois da meia-noite. Também recria se as fotos sumirem. Se existir um único usuário que não seja de demonstração, ele não mexe em nada. Nunca ligue no banco de um negócio real.
 - **Senha do banco:** símbolos como `@`, `#` e `/` precisam ser codificados na `DATABASE_URL`. Uma senha longa só com letras e números evita o problema.
 - **O build roda sozinho no fim da instalação** quando `NODE_ENV=production`. Se a hospedagem não oferecer o comando para escolher, deixe o campo vazio.
 - As ferramentas de build ficam em `dependencies` de propósito: há hospedagem que não instala `devDependencies`.
